@@ -3,7 +3,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.11.0/fireba
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js";
 import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
 
-// INCOLLA QUI IL TUO FIREBASE CONFIG
+// Configurazione di Firebase
 const firebaseConfig = {
   apiKey: "AIzaSyATvxpch-6ZftcHclPfmXwGPM6A18iwvPM",
   authDomain: "putri-datacup.firebaseapp.com",
