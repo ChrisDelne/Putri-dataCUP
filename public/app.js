@@ -33,7 +33,6 @@ onAuthStateChanged(auth, (user) => {
         sezioneDashboard.classList.remove('nascosto');
         console.log("Utente autenticato:", user.email);
         
-        // AGGIUNGI QUESTA RIGA QUI:
         aggiornaClassifica();
         
     } else {
@@ -79,6 +78,14 @@ btnSalvaRisultato.addEventListener('click', async () => {
         boxMessaggio.style.color = "red";
         boxMessaggio.innerText = "Compila tutti i campi con valori validi!";
         return; // Interrompe l'esecuzione se ci sono errori
+    } else if (numPartecipanti<2) {
+        boxMessaggio.style.color = "red";
+        boxMessaggio.innerText = "Il numero di partecipanti è troppo basso!";
+        return;
+    } else if (posizione>numPartecipanti) {
+        boxMessaggio.style.color = "red";
+        boxMessaggio.innerText = "La posizione non rispecchia il numero di partecipanti!";
+        return;
     }
 
     // 2. Calcoliamo il punteggio finale
@@ -166,7 +173,7 @@ async function aggiornaClassifica() {
         }
 
         let htmlTabella = `
-            <table border="1" cellpadding="8" style="border-collapse: collapse; width: 100%; max-width: 500px;">
+            <table border="1" cellpadding="8" style="border-collapse: collapse; width: 100%; text-align: center;">
                 <tr style="background-color: #ddd;">
                     <th>Pos</th>
                     <th>Giocatore</th>
