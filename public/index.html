@@ -24,27 +24,26 @@
         <button id="btn-logout">Esci</button>
         
         <hr>
-            <div id="sezione-inserimento" style="background-color: #f4f4f4; padding: 15px; border-radius: 8px;">
-                <h2>Aggiungi Risultato</h2>
-                
-                <label>Nome giocatore:</label>
-                <input type="text" id="nome-giocatore" placeholder="Es. Mario" required><br><br>
-                
-                <label>Numero totale partecipanti:</label>
-                <input type="number" id="num-partecipanti" min="2" required><br><br>
-                
-                <label>Posizione d'arrivo:</label>
-                <input type="number" id="posizione" min="1" required><br><br>
-                
-                <label>Punti vinti nella partita:</label>
-                <input type="number" id="punti-partita" required><br><br>
-                
-                <button id="btn-salva-risultato">Salva Risultato</button>
-                <p id="messaggio-salvataggio" style="color: green; font-weight: bold;"></p>
+        <div id="sezione-inserimento" style="background-color: #f4f4f4; padding: 15px; border-radius: 8px;">
+            <h2>Aggiungi Risultato Partita</h2>
+            
+            <div id="step-1">
+                <label>Quanti hanno giocato?</label><br>
+                <input type="number" id="num-partecipanti" min="2" style="width: 50px;"><br><br>
+                <button id="btn-genera-campi">Configura Giocatori</button>
             </div>
+
+            <div id="step-2" class="nascosto">
+                <div id="container-campi-giocatori"></div>
+                <button id="btn-salva-partita">Salva Tutti i Risultati</button>
+                <button id="btn-annulla">Annulla</button>
+            </div>
+            
+            <p id="messaggio-salvataggio"></p>
+        </div>
         <hr>
         
-        <div id="classifica" style="text-align: center;">
+        <div id="classifica">
             <p>Caricamento classifica...</p>
         </div>
     </div>

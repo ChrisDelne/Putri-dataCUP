@@ -17,7 +17,6 @@ const firebaseConfig = {
 // 1. Inizializziamo Firebase
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-// Inizializza Firestore (DB)
 const db = getFirestore(app);
 
 // 2. Riferimenti agli elementi HTML
@@ -26,113 +25,144 @@ const sezioneDashboard = document.getElementById('sezione-dashboard');
 const btnLogin = document.getElementById('btn-login');
 const btnLogout = document.getElementById('btn-logout');
 
-// 3. Listener: Controlla costantemente se l'utente è loggato o no e aggiorna classifica a login/aggiunta partita
+// Riferimenti Nuova Logica Partita
+const step1 = document.getElementById('step-1'); // Assicurati di aver aggiunto questi ID nell'HTML
+const step2 = document.getElementById('step-2');
+const btnGeneraCampi = document.getElementById('btn-genera-campi');
+const btnSalvaPartita = document.getElementById('btn-salva-partita');
+const btnAnnulla = document.getElementById('btn-annulla');
+const containerCampiGiocatori = document.getElementById('container-campi-giocatori');
+const boxMessaggio = document.getElementById('messaggio-salvataggio');
+
+// 3. Listener Stato Autenticazione
 onAuthStateChanged(auth, (user) => {
     if (user) {
         sezioneLogin.classList.add('nascosto');
         sezioneDashboard.classList.remove('nascosto');
-        console.log("Utente autenticato:", user.email);
-        
         aggiornaClassifica();
-        
     } else {
         sezioneDashboard.classList.add('nascosto');
         sezioneLogin.classList.remove('nascosto');
     }
 });
 
-// 4. Logica del bottone "Entra"
+// 4. Logica Login
 btnLogin.addEventListener('click', () => {
     const email = document.getElementById('email').value;
     const password = document.getElementById('password').value;
     const boxErrore = document.getElementById('errore-login');
 
     signInWithEmailAndPassword(auth, email, password)
-        .then(() => {
-            boxErrore.innerText = ""; // Pulisci eventuali errori
-        })
+        .then(() => { boxErrore.innerText = ""; })
         .catch((error) => {
             boxErrore.innerText = "Errore di accesso: controlla le credenziali.";
             console.error(error.message);
         });
 });
 
-// 5. Logica del bottone "Esci"
+// 5. Logica Logout
 btnLogout.addEventListener('click', () => {
     signOut(auth);
 });
 
-// 6. Logica salvataggio dati partita
-const btnSalvaRisultato = document.getElementById('btn-salva-risultato');
+// --- NUOVA LOGICA DI INSERIMENTO PARTITA ---
 
-btnSalvaRisultato.addEventListener('click', async () => {
-    // 1. Leggiamo i valori inseriti nel form
-    const nome = document.getElementById('nome-giocatore').value.trim();
-    const numPartecipanti = parseInt(document.getElementById('num-partecipanti').value);
-    const posizione = parseInt(document.getElementById('posizione').value);
-    const puntiPartita = parseInt(document.getElementById('punti-partita').value);
-    const boxMessaggio = document.getElementById('messaggio-salvataggio');
-
-    // Controllo di sicurezza: verifichiamo che i campi non siano vuoti
-    if (!nome || isNaN(numPartecipanti) || isNaN(posizione) || isNaN(puntiPartita)) {
-        boxMessaggio.style.color = "red";
-        boxMessaggio.innerText = "Compila tutti i campi con valori validi!";
-        return; // Interrompe l'esecuzione se ci sono errori
-    } else if (numPartecipanti<2) {
-        boxMessaggio.style.color = "red";
-        boxMessaggio.innerText = "Il numero di partecipanti è troppo basso!";
-        return;
-    } else if (posizione>numPartecipanti) {
-        boxMessaggio.style.color = "red";
-        boxMessaggio.innerText = "La posizione non rispecchia il numero di partecipanti!";
+// Step 1: Generazione dinamica degli input
+btnGeneraCampi.addEventListener('click', () => {
+    const num = parseInt(document.getElementById('num-partecipanti').value);
+    
+    if (isNaN(num) || num < 2) {
+        alert("Inserisci un numero valido di partecipanti (minimo 2).");
         return;
     }
 
-    // 2. Calcoliamo il punteggio finale
-    // Formula: (N - P + 1) + Punti vinti nella partita
-    const puntiPosizione = numPartecipanti - posizione + 1;
-    const punteggioFinaleCalcolato = puntiPosizione + puntiPartita;
+    containerCampiGiocatori.innerHTML = ""; // Reset
+    for (let i = 1; i <= num; i++) {
+        containerCampiGiocatori.innerHTML += `
+            <div style="background: white; margin: 10px 0; padding: 10px; border-radius: 5px; border: 1px solid #ddd; text-align: left;">
+                <strong>Giocatore ${i}</strong><br>
+                <input type="text" class="input-nome" placeholder="Nome" style="width: 80px;" required>
+                <input type="number" class="input-pos" placeholder="Posiz." min="1" max="${num}" style="width: 60px;" required>
+                <input type="number" class="input-punti" placeholder="Punti" style="width: 60px;" required>
+            </div>
+        `;
+    }
+
+    step1.classList.add('nascosto');
+    step2.classList.remove('nascosto');
+});
+
+// Step 2: Salvataggio massivo sul Database
+btnSalvaPartita.addEventListener('click', async () => {
+    const nomiInp = document.querySelectorAll('.input-nome');
+    const posInp = document.querySelectorAll('.input-pos');
+    const puntiInp = document.querySelectorAll('.input-punti');
+    const numPartecipanti = nomiInp.length;
+    const dataPartita = new Date(); // Unica data per tutti i record della stessa partita
 
     try {
-        // 3. Inviamo i dati a Firestore
-        // "addDoc" crea un nuovo documento nella collezione "risultati_partite"
-        await addDoc(collection(db, "risultati_partite"), {
-            giocatore: nome,
-            numeroPartecipanti: numPartecipanti,
-            posizione: posizione,
-            puntiPartita: puntiPartita,
-            punteggioFinaleCalcolato: punteggioFinaleCalcolato,
-            data: new Date() // Salva l'istante esatto dell'inserimento
-        });
+        boxMessaggio.innerText = "Salvataggio in corso...";
+        
+        // Cicliamo su ogni giocatore inserito nel form dinamico
+        for (let i = 0; i < numPartecipanti; i++) {
+            const nomeGrezzo = nomiInp[i].value.trim();
+            const pos = parseInt(posInp[i].value);
+            const pPartita = parseInt(puntiInp[i].value);
 
-        // 4. Mostriamo il successo e puliamo i campi
+            if (!nomeGrezzo || isNaN(pos) || isNaN(pPartita)) {
+                throw new Error("Dati mancanti in uno dei campi");
+            }
+
+            // CORREZIONE CASE-SENSITIVE: 
+            // Trasformiamo in minuscolo e mettiamo la prima lettera maiuscola (es: "giorgio" -> "Giorgio")
+            const nomeNormalizzato = nomeGrezzo.charAt(0).toUpperCase() + nomeGrezzo.slice(1).toLowerCase();
+
+            // FORMULA PUNTEGGIO: (N - P + 1) + Punti Partita
+            const punteggioFinale = (numPartecipanti - pos + 1) + pPartita;
+
+            // Invio a Firestore
+            await addDoc(collection(db, "risultati_partite"), {
+                giocatore: nomeNormalizzato,
+                numeroPartecipanti: numPartecipanti,
+                posizione: pos,
+                puntiPartita: pPartita,
+                punteggioFinaleCalcolato: punteggioFinale,
+                data: dataPartita
+            });
+        }
+
         boxMessaggio.style.color = "green";
-        boxMessaggio.innerText = "Risultato salvato con successo!";
+        boxMessaggio.innerText = "Partita salvata con successo!";
         
-        document.getElementById('nome-giocatore').value = '';
-        document.getElementById('num-partecipanti').value = '';
-        document.getElementById('posizione').value = '';
-        document.getElementById('punti-partita').value = '';
-        
+        // Reset interfaccia
+        resetFormPartita();
         aggiornaClassifica();
 
     } catch (errore) {
-        console.error("Errore durante il salvataggio: ", errore);
+        console.error(errore);
         boxMessaggio.style.color = "red";
-        boxMessaggio.innerText = "Errore di connessione al database.";
+        boxMessaggio.innerText = "Errore: controlla che tutti i campi siano compilati correttamente.";
     }
 });
 
-// 7. Logica lettura e calcolo classifica
+// Funzione per tornare indietro o resettare
+function resetFormPartita() {
+    document.getElementById('num-partecipanti').value = "";
+    containerCampiGiocatori.innerHTML = "";
+    step2.classList.add('nascosto');
+    step1.classList.remove('nascosto');
+}
+
+btnAnnulla.addEventListener('click', resetFormPartita);
+
+
+// 7. Logica Classifica (Migliorata per gestire nomi normalizzati)
 async function aggiornaClassifica() {
     const boxClassifica = document.getElementById('classifica');
     boxClassifica.innerHTML = "<p>Caricamento in corso...</p>";
 
     try {
-        // 1. Scarichiamo tutti i documenti dalla collezione
         const querySnapshot = await getDocs(collection(db, "risultati_partite"));
-        
-        // 2. Creiamo un oggetto per raggruppare i punteggi per giocatore
         const statisticheGiocatori = {};
 
         querySnapshot.forEach((doc) => {
@@ -140,12 +170,10 @@ async function aggiornaClassifica() {
             const nome = dati.giocatore;
             const punti = dati.punteggioFinaleCalcolato;
 
-            // Se il giocatore esiste già, sommiamo i punti e le partite
             if (statisticheGiocatori[nome]) {
                 statisticheGiocatori[nome].punteggioTotale += punti;
                 statisticheGiocatori[nome].partiteGiocate += 1;
             } else {
-                // Altrimenti lo inizializziamo
                 statisticheGiocatori[nome] = {
                     punteggioTotale: punti,
                     partiteGiocate: 1
@@ -153,27 +181,21 @@ async function aggiornaClassifica() {
             }
         });
 
-        // 3. Trasformiamo l'oggetto in un array per poterlo ordinare
-        const arrayClassifica = [];
-        for (const nome in statisticheGiocatori) {
-            arrayClassifica.push({
-                nome: nome,
-                punti: statisticheGiocatori[nome].punteggioTotale,
-                partite: statisticheGiocatori[nome].partiteGiocate
-            });
-        }
+        const arrayClassifica = Object.keys(statisticheGiocatori).map(nome => ({
+            nome: nome,
+            punti: statisticheGiocatori[nome].punteggioTotale,
+            partite: statisticheGiocatori[nome].partiteGiocate
+        }));
 
-        // 4. Ordiniamo l'array in modo decrescente (chi ha più punti sta in alto)
         arrayClassifica.sort((a, b) => b.punti - a.punti);
 
-        // 5. Costruiamo la tabella HTML
         if (arrayClassifica.length === 0) {
             boxClassifica.innerHTML = "<p>Nessuna partita giocata finora.</p>";
             return;
         }
 
         let htmlTabella = `
-            <table border="1" cellpadding="8" style="border-collapse: collapse; width: 100%; text-align: center;">
+            <table border="1" cellpadding="8" style="border-collapse: collapse; width: 100%; text-align: center; margin-top: 20px;">
                 <tr style="background-color: #ddd;">
                     <th>Pos</th>
                     <th>Giocatore</th>
@@ -197,7 +219,7 @@ async function aggiornaClassifica() {
         boxClassifica.innerHTML = htmlTabella;
 
     } catch (errore) {
-        console.error("Errore nel caricamento della classifica: ", errore);
+        console.error(errore);
         boxClassifica.innerHTML = "<p style='color:red;'>Errore nel caricamento dei dati.</p>";
     }
 }
