@@ -1,53 +1,87 @@
 <!DOCTYPE html>
 <html lang="it">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Leaderboard</title>
     <style>
-        /* Una singola regola CSS fondamentale per nascondere le sezioni */
-        .nascosto { display: none; }
-        body { font-family: sans-serif; text-align: center; }
+        /* 1. BLOCCARE IL BROWSER: Impediamo al body di scorrere e rimbalzare */
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            /* Uccide l'effetto elastico e il pull-to-refresh nativo */
+            background-color: #fff;
+            overscroll-behavior-y: none;
+        }
+
+        /* 2. LA FINESTRA DELL'APP: Tutto lo scroll avviene solo qui dentro */
+        #app-container {
+            height: 100%;
+            overflow-y: auto;
+            /* Permette lo scorrimento verticale interno */
+            -webkit-overflow-scrolling: touch;
+            /* Rende lo scorrimento fluido (effetto inerzia) su iOS */
+            padding: 15px;
+            box-sizing: border-box;
+            /* Assicura che il padding non sfondi il 100% dell'altezza */
+            font-family: sans-serif;
+            text-align: center;
+        }
+
+        /* Regole pre-esistenti */
+        .nascosto {
+            display: none;
+        }
     </style>
 </head>
+
 <body>
-    <div id="sezione-login">
-        <h1>Login</h1>
-        <input type="email" id="email" placeholder="Mail" required>
-        <input type="password" id="password" placeholder="Password" required><br><br>
-        <button id="btn-login">Enter</button>
-        <p id="errore-login" style="color: red;"></p>
-    </div>
 
-    <div id="sezione-dashboard" class="nascosto">
-        <h1>Leaderboard 🏆</h1>
-        <button id="btn-logout">Logout</button>
-        
-        <hr>
-        <div id="sezione-inserimento" style="background-color: #f4f4f4; padding: 15px; border-radius: 8px;">
-            <h2>New game</h2>
-            
-            <div id="step-1">
-                <label>Number of players</label><br><br>
-                <input type="number" id="num-partecipanti" min="2" style="width: 50px;"><br><br>
-                <button id="btn-genera-campi">Configure players</button>
-            </div>
+    <div id="app-container">
 
-            <div id="step-2" class="nascosto">
-                <div id="container-campi-giocatori"></div>
-                <button id="btn-salva-partita">Save results</button>
-                <button id="btn-annulla">Clear fields</button>
-            </div>
-            
-            <p id="messaggio-salvataggio"></p>
+        <div id="sezione-login">
+            <h1>Login</h1>
+            <input type="email" id="email" placeholder="Mail" required><br><br>
+            <input type="password" id="password" placeholder="Password" required><br><br>
+            <button id="btn-login">Enter</button>
+            <p id="errore-login" style="color: red;"></p>
         </div>
-        <hr>
-        
-        <div id="classifica">
-            <p>Downloading...</p>
-        </div>
-    </div>
 
+        <div id="sezione-dashboard" class="nascosto">
+            <h1>Leaderboard 🏆</h1>
+            <button id="btn-logout">Logout</button>
+
+            <hr>
+            <div id="sezione-inserimento" style="background-color: #f4f4f4; padding: 15px; border-radius: 8px;">
+                <h2>New game</h2>
+
+                <div id="step-1">
+                    <label>Number of players</label><br><br>
+                    <input type="number" id="num-partecipanti" min="2" style="width: 50px;"><br><br>
+                    <button id="btn-genera-campi">Configure players</button>
+                </div>
+
+                <div id="step-2" class="nascosto">
+                    <div id="container-campi-giocatori"></div>
+                    <button id="btn-salva-partita">Save results</button>
+                    <button id="btn-annulla">Clear fields</button>
+                </div>
+
+                <p id="messaggio-salvataggio"></p>
+            </div>
+            <hr>
+
+            <div id="classifica">
+                <p>Downloading...</p>
+            </div>
+        </div>
+
+    </div>
     <script type="module" src="app.js"></script>
 </body>
+
 </html>
