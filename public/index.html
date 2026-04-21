@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Classifica</title>
+    <title>Leaderboard</title>
     <style>
         /* Una singola regola CSS fondamentale per nascondere le sezioni */
         .nascosto { display: none; }
@@ -12,31 +12,31 @@
 </head>
 <body>
     <div id="sezione-login">
-        <h1>Accesso</h1>
+        <h1>Login</h1>
         <input type="email" id="email" placeholder="Mail" required>
-        <input type="password" id="password" placeholder="Password" required>
-        <button id="btn-login">Entra</button>
+        <input type="password" id="password" placeholder="Password" required><br><br>
+        <button id="btn-login">Enter</button>
         <p id="errore-login" style="color: red;"></p>
     </div>
 
     <div id="sezione-dashboard" class="nascosto">
-        <h1>Classifica</h1>
-        <button id="btn-logout">Esci</button>
+        <h1>Leaderboard 🏆</h1>
+        <button id="btn-logout">Logout</button>
         
         <hr>
         <div id="sezione-inserimento" style="background-color: #f4f4f4; padding: 15px; border-radius: 8px;">
-            <h2>Aggiungi Risultato Partita</h2>
+            <h2>New game</h2>
             
             <div id="step-1">
-                <label>Quanti hanno giocato?</label><br>
+                <label>Number of players</label><br><br>
                 <input type="number" id="num-partecipanti" min="2" style="width: 50px;"><br><br>
-                <button id="btn-genera-campi">Configura Giocatori</button>
+                <button id="btn-genera-campi">Configure players</button>
             </div>
 
             <div id="step-2" class="nascosto">
                 <div id="container-campi-giocatori"></div>
-                <button id="btn-salva-partita">Salva Tutti i Risultati</button>
-                <button id="btn-annulla">Annulla</button>
+                <button id="btn-salva-partita">Save results</button>
+                <button id="btn-annulla">Clear fields</button>
             </div>
             
             <p id="messaggio-salvataggio"></p>
@@ -44,7 +44,7 @@
         <hr>
         
         <div id="classifica">
-            <p>Caricamento classifica...</p>
+            <p>Downloading...</p>
         </div>
     </div>
 

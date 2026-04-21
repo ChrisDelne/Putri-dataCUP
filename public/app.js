@@ -55,7 +55,7 @@ btnLogin.addEventListener('click', () => {
     signInWithEmailAndPassword(auth, email, password)
         .then(() => { boxErrore.innerText = ""; })
         .catch((error) => {
-            boxErrore.innerText = "Errore di accesso: controlla le credenziali.";
+            boxErrore.innerText = "Access error: check credentials.";
             console.error(error.message);
         });
 });
@@ -72,7 +72,7 @@ btnGeneraCampi.addEventListener('click', () => {
     const num = parseInt(document.getElementById('num-partecipanti').value);
     
     if (isNaN(num) || num < 2) {
-        alert("Inserisci un numero valido di partecipanti (minimo 2).");
+        alert("Insert a valid number of players (min 2).");
         return;
     }
 
@@ -80,10 +80,10 @@ btnGeneraCampi.addEventListener('click', () => {
     for (let i = 1; i <= num; i++) {
         containerCampiGiocatori.innerHTML += `
             <div style="background: white; margin: 10px 0; padding: 10px; border-radius: 5px; border: 1px solid #ddd; text-align: left;">
-                <strong>Giocatore ${i}</strong><br>
-                <input type="text" class="input-nome" placeholder="Nome" style="width: 80px;" required>
-                <input type="number" class="input-pos" placeholder="Posiz." min="1" max="${num}" style="width: 60px;" required>
-                <input type="number" class="input-punti" placeholder="Punti" style="width: 60px;" required>
+                <strong>Player ${i}</strong><br>
+                <input type="text" class="input-nome" placeholder="Name" style="width: 80px;" required>
+                <input type="number" class="input-pos" placeholder="Pos" min="1" max="${num}" style="width: 60px;" required>
+                <input type="number" class="input-punti" placeholder="Points" style="width: 60px;" required>
             </div>
         `;
     }
@@ -101,7 +101,7 @@ btnSalvaPartita.addEventListener('click', async () => {
     const dataPartita = new Date(); // Unica data per tutti i record della stessa partita
 
     try {
-        boxMessaggio.innerText = "Salvataggio in corso...";
+        boxMessaggio.innerText = "Saving...";
         
         // Cicliamo su ogni giocatore inserito nel form dinamico
         for (let i = 0; i < numPartecipanti; i++) {
@@ -110,7 +110,7 @@ btnSalvaPartita.addEventListener('click', async () => {
             const pPartita = parseInt(puntiInp[i].value);
 
             if (!nomeGrezzo || isNaN(pos) || isNaN(pPartita)) {
-                throw new Error("Dati mancanti in uno dei campi");
+                throw new Error("Missing data in one of the fields");
             }
 
             // CORREZIONE CASE-SENSITIVE: 
@@ -132,7 +132,7 @@ btnSalvaPartita.addEventListener('click', async () => {
         }
 
         boxMessaggio.style.color = "green";
-        boxMessaggio.innerText = "Partita salvata con successo!";
+        boxMessaggio.innerText = "Game saved!";
         
         // Reset interfaccia
         resetFormPartita();
@@ -141,7 +141,7 @@ btnSalvaPartita.addEventListener('click', async () => {
     } catch (errore) {
         console.error(errore);
         boxMessaggio.style.color = "red";
-        boxMessaggio.innerText = "Errore: controlla che tutti i campi siano compilati correttamente.";
+        boxMessaggio.innerText = "Error: check that all fields are correctly filled";
     }
 });
 
@@ -159,7 +159,7 @@ btnAnnulla.addEventListener('click', resetFormPartita);
 // 7. Logica Classifica (Migliorata per gestire nomi normalizzati)
 async function aggiornaClassifica() {
     const boxClassifica = document.getElementById('classifica');
-    boxClassifica.innerHTML = "<p>Caricamento in corso...</p>";
+    boxClassifica.innerHTML = "<p>Downloading...</p>";
 
     try {
         const querySnapshot = await getDocs(collection(db, "risultati_partite"));
@@ -190,7 +190,7 @@ async function aggiornaClassifica() {
         arrayClassifica.sort((a, b) => b.punti - a.punti);
 
         if (arrayClassifica.length === 0) {
-            boxClassifica.innerHTML = "<p>Nessuna partita giocata finora.</p>";
+            boxClassifica.innerHTML = "<p>No game disputed up till now</p>";
             return;
         }
 
@@ -198,9 +198,9 @@ async function aggiornaClassifica() {
             <table border="1" cellpadding="8" style="border-collapse: collapse; width: 100%; text-align: center; margin-top: 20px;">
                 <tr style="background-color: #ddd;">
                     <th>Pos</th>
-                    <th>Giocatore</th>
-                    <th>Punti Totali</th>
-                    <th>Partite</th>
+                    <th>Player</th>
+                    <th>Points</th>
+                    <th>Games</th>
                 </tr>
         `;
 
@@ -220,6 +220,6 @@ async function aggiornaClassifica() {
 
     } catch (errore) {
         console.error(errore);
-        boxClassifica.innerHTML = "<p style='color:red;'>Errore nel caricamento dei dati.</p>";
+        boxClassifica.innerHTML = "<p style='color:red;'>Error downloading data</p>";
     }
 }
