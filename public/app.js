@@ -1,40 +1,51 @@
-// Importiamo le funzioni di Firebase direttamente dai server Google (CDN)
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js";
 import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
 
-// Configurazione di Firebase
 const firebaseConfig = {
-  apiKey: "AIzaSyATvxpch-6ZftcHclPfmXwGPM6A18iwvPM",
-  authDomain: "putri-datacup.firebaseapp.com",
-  projectId: "putri-datacup",
-  storageBucket: "putri-datacup.firebasestorage.app",
-  messagingSenderId: "433646588173",
-  appId: "1:433646588173:web:d9e04558b735fa9927e044",
-  measurementId: "G-8VKLX2LZV0"
+    apiKey: "AIzaSyATvxpch-6ZftcHclPfmXwGPM6A18iwvPM",
+    authDomain: "putri-datacup.firebaseapp.com",
+    projectId: "putri-datacup",
+    storageBucket: "putri-datacup.firebasestorage.app",
+    messagingSenderId: "433646588173",
+    appId: "1:433646588173:web:d9e04558b735fa9927e044",
+    measurementId: "G-8VKLX2LZV0"
 };
 
-// 1. Inizializziamo Firebase
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-// 2. Riferimenti agli elementi HTML
+// Variabili globali per paginazione
+let arrayClassificaGlobale = [];
+let paginaCorrente = 1;
+
+// Operatore ternario: se la larghezza è minore di 768px usa 5, altrimenti 10
+let righePerPagina = window.innerWidth < 768 ? 5 : 10;
+
+// Ascolta i cambi di dimensione in tempo reale
+// (es. se l'utente gira il telefono in orizzontale o stringe la finestra sul PC)
+window.addEventListener('resize', () => {
+    const nuovaImpostazione = window.innerWidth < 768 ? 5 : 10;
+
+    // Aggiorna la tabella solo se c'è stato un effettivo "salto" di categoria
+    if (righePerPagina !== nuovaImpostazione) {
+        righePerPagina = nuovaImpostazione;
+        paginaCorrente = 1; // Riavvolge alla pagina 1 per evitare bug visivi
+
+        // Ridisegna la tabella solo se abbiamo già scaricato i dati
+        if (arrayClassificaGlobale.length > 0) {
+            renderizzaTabella();
+        }
+    }
+});
+
+// Riferimenti DOM
 const sezioneLogin = document.getElementById('sezione-login');
 const sezioneDashboard = document.getElementById('sezione-dashboard');
-const btnLogin = document.getElementById('btn-login');
-const btnLogout = document.getElementById('btn-logout');
+const msgSalvataggio = document.getElementById('messaggio-salvataggio');
 
-// Riferimenti Nuova Logica Partita
-const step1 = document.getElementById('step-1'); // Assicurati di aver aggiunto questi ID nell'HTML
-const step2 = document.getElementById('step-2');
-const btnGeneraCampi = document.getElementById('btn-genera-campi');
-const btnSalvaPartita = document.getElementById('btn-salva-partita');
-const btnAnnulla = document.getElementById('btn-annulla');
-const containerCampiGiocatori = document.getElementById('container-campi-giocatori');
-const boxMessaggio = document.getElementById('messaggio-salvataggio');
-
-// 3. Listener Stato Autenticazione
+// --- AUTH ---
 onAuthStateChanged(auth, (user) => {
     if (user) {
         sezioneLogin.classList.add('nascosto');
@@ -46,180 +57,196 @@ onAuthStateChanged(auth, (user) => {
     }
 });
 
-// 4. Logica Login
-btnLogin.addEventListener('click', () => {
+document.getElementById('btn-login').addEventListener('click', () => {
     const email = document.getElementById('email').value;
-    const password = document.getElementById('password').value;
-    const boxErrore = document.getElementById('errore-login');
+    const pass = document.getElementById('password').value;
+    signInWithEmailAndPassword(auth, email, pass).catch(() => {
+        document.getElementById('errore-login').innerText = "Access denied.";
+    });
+});
 
-    signInWithEmailAndPassword(auth, email, password)
-        .then(() => { boxErrore.innerText = ""; })
-        .catch((error) => {
-            boxErrore.innerText = "Access error: check credentials.";
-            console.error(error.message);
+document.getElementById('btn-logout').addEventListener('click', () => signOut(auth));
+
+// --- GESTIONE FORM PARTITA ---
+document.getElementById('btn-genera-campi').addEventListener('click', () => {
+    const n = parseInt(document.getElementById('num-partecipanti').value);
+    if (isNaN(n) || n < 2) return alert("Min 2 players");
+
+    const container = document.getElementById('container-campi-giocatori');
+    container.innerHTML = "";
+    for (let i = 1; i <= n; i++) {
+        container.innerHTML += `
+            <div class="riga-giocatore">
+                <b>Pos ${i}:</b> 
+                <input type="text" class="in-nome" placeholder="Name" style="width:100px">
+                <input type="number" class="in-punti" placeholder="Pts" style="width:60px">
+                <input type="hidden" class="in-pos" value="${i}">
+            </div>`;
+    }
+    document.getElementById('step-1').classList.add('nascosto');
+    document.getElementById('step-2').classList.remove('nascosto');
+});
+
+document.getElementById('btn-annulla').addEventListener('click', () => {
+    document.getElementById('step-2').classList.add('nascosto');
+    document.getElementById('step-1').classList.remove('nascosto');
+});
+
+document.getElementById('btn-salva-partita').addEventListener('click', async () => {
+    const nomi = document.querySelectorAll('.in-nome');
+    const punti = document.querySelectorAll('.in-punti');
+    const posizioni = document.querySelectorAll('.in-pos');
+    const n = nomi.length;
+    const idPartita = Date.now().toString();
+
+    msgSalvataggio.innerText = "Saving...";
+    try {
+        for (let i = 0; i < n; i++) {
+            const nome = nomi[i].value.trim().toLowerCase();
+            const pPartita = parseInt(punti[i].value);
+            const pos = parseInt(posizioni[i].value);
+            if (!nome || isNaN(pPartita)) throw new Error();
+
+            const pFinale = (n - pos + 1) + pPartita;
+            await addDoc(collection(db, "risultati_partite"), {
+                giocatore: nome,
+                posizione: pos,
+                punteggioFinaleCalcolato: pFinale,
+                idPartita: idPartita,
+                data: new Date()
+            });
+        }
+        msgSalvataggio.innerText = "Saved!";
+        document.getElementById('step-2').classList.add('nascosto');
+        document.getElementById('step-1').classList.remove('nascosto');
+        aggiornaClassifica();
+    } catch (e) {
+        msgSalvataggio.innerText = "Fill all fields!";
+    }
+});
+
+// --- CLASSIFICA E PAGINAZIONE ---
+async function aggiornaClassifica() {
+    const box = document.getElementById('classifica');
+    try {
+        const snap = await getDocs(collection(db, "risultati_partite"));
+        const stats = {};
+        snap.forEach(doc => {
+            const d = doc.data();
+
+            if (!stats[d.giocatore]) {
+                stats[d.giocatore] = { p: 0, g: 0, storico: [] };
+            }
+            stats[d.giocatore].p += d.punteggioFinaleCalcolato;
+            stats[d.giocatore].g += 1;
+
+            stats[d.giocatore].storico.push({
+                posizione: d.posizione || 99,
+                timestamp: d.data ? d.data.toMillis() : 0
+            });
         });
-});
 
-// 5. Logica Logout
-btnLogout.addEventListener('click', () => {
-    signOut(auth);
-});
+        arrayClassificaGlobale = Object.keys(stats).map(nome => {
+            // ECCO LA RIGA CHE MANCAVA! Definiamo chi è il giocatore
+            const giocatore = stats[nome];
 
-// --- NUOVA LOGICA DI INSERIMENTO PARTITA ---
+            // 1. Ordiniamo lo storico dalla partita più RECENTE alla più vecchia
+            giocatore.storico.sort((a, b) => b.timestamp - a.timestamp);
 
-// Step 1: Generazione dinamica degli input
-btnGeneraCampi.addEventListener('click', () => {
-    const num = parseInt(document.getElementById('num-partecipanti').value);
-    
-    if (isNaN(num) || num < 2) {
-        alert("Insert a valid number of players (min 2).");
+            // 2. Calcolo serie vincente (streak)
+            let serieVincenteAttuale = 0;
+            for (let i = 0; i < giocatore.storico.length; i++) {
+                if (giocatore.storico[i].posizione === 1) {
+                    serieVincenteAttuale++;
+                } else {
+                    break;
+                }
+            }
+
+            return {
+                nome: nome.charAt(0).toUpperCase() + nome.slice(1),
+                punti: giocatore.p,
+                gare: giocatore.g,
+                streak: serieVincenteAttuale
+            };
+        }).sort((a, b) => b.punti - a.punti);
+
+        paginaCorrente = 1;
+        renderizzaTabella();
+    } catch (e) {
+        console.error("Errore di caricamento:", e); // Utile per vedere l'errore esatto nella console F12
+        box.innerHTML = "Loading Error!";
+    }
+}
+
+function renderizzaTabella() {
+    const box = document.getElementById('classifica');
+    const paginazione = document.getElementById('paginazione');
+
+    if (arrayClassificaGlobale.length === 0) {
+        box.innerHTML = "No data.";
         return;
     }
 
-    containerCampiGiocatori.innerHTML = ""; // Reset
-    for (let i = 1; i <= num; i++) {
-        containerCampiGiocatori.innerHTML += `
-            <div style="background: white; margin: 10px 0; padding: 10px; border-radius: 5px; border: 1px solid #ddd; text-align: left;">
-                <strong>Player ${i}</strong><br>
-                <input type="text" class="input-nome" placeholder="Name" style="width: 80px;" required>
-                <input type="number" class="input-pos" placeholder="Pos" min="1" max="${num}" style="width: 60px;" required>
-                <input type="number" class="input-punti" placeholder="Points" style="width: 60px;" required>
-            </div>
-        `;
-    }
+    paginazione.classList.remove('nascosto');
+    const totalePagine = Math.ceil(arrayClassificaGlobale.length / righePerPagina) || 1;
+    const inizio = (paginaCorrente - 1) * righePerPagina;
+    const fine = inizio + righePerPagina;
+    const fette = arrayClassificaGlobale.slice(inizio, fine);
 
-    step1.classList.add('nascosto');
-    step2.classList.remove('nascosto');
-});
+    let html = `<table><tr><th>Pos</th><th>Name</th><th>Pts</th><th>Games</th></tr>`;
 
-// Step 2: Salvataggio massivo sul Database
-btnSalvaPartita.addEventListener('click', async () => {
-    const nomiInp = document.querySelectorAll('.input-nome');
-    const posInp = document.querySelectorAll('.input-pos');
-    const puntiInp = document.querySelectorAll('.input-punti');
-    const numPartecipanti = nomiInp.length;
-    const dataPartita = new Date(); // Unica data per tutti i record della stessa partita
+    fette.forEach((g, i) => {
+        const posizioneAssoluta = inizio + i + 1;
+        let stileTesto = "";
+        let iconaMedaglia = ""; // Variabile per le medaglie
 
-    try {
-        boxMessaggio.innerText = "Saving...";
-        
-        // Cicliamo su ogni giocatore inserito nel form dinamico
-        for (let i = 0; i < numPartecipanti; i++) {
-            const nomeGrezzo = nomiInp[i].value.trim();
-            const pos = parseInt(posInp[i].value);
-            const pPartita = parseInt(puntiInp[i].value);
-
-            if (!nomeGrezzo || isNaN(pos) || isNaN(pPartita)) {
-                throw new Error("Missing data in one of the fields");
-            }
-
-            // CORREZIONE CASE-SENSITIVE: 
-            // Trasformiamo in minuscolo e mettiamo la prima lettera maiuscola (es: "giorgio" -> "Giorgio")
-            const nomeNormalizzato = nomeGrezzo.charAt(0).toUpperCase() + nomeGrezzo.slice(1).toLowerCase();
-
-            // FORMULA PUNTEGGIO: (N - P + 1) + Punti Partita
-            const punteggioFinale = (numPartecipanti - pos + 1) + pPartita;
-
-            // Invio a Firestore
-            await addDoc(collection(db, "risultati_partite"), {
-                giocatore: nomeNormalizzato,
-                numeroPartecipanti: numPartecipanti,
-                posizione: pos,
-                puntiPartita: pPartita,
-                punteggioFinaleCalcolato: punteggioFinale,
-                data: dataPartita
-            });
+        // Colori e medaglie del podio
+        if (posizioneAssoluta === 1) {
+            stileTesto = 'style="color: #D4AF37; font-weight: bold;"';
+            iconaMedaglia = " 🥇";
+        } else if (posizioneAssoluta === 2) {
+            stileTesto = 'style="color: #8a8a8a; font-weight: bold;"';
+            iconaMedaglia = " 🥈";
+        } else if (posizioneAssoluta === 3) {
+            stileTesto = 'style="color: #CD7F32; font-weight: bold;"';
+            iconaMedaglia = " 🥉";
         }
 
-        boxMessaggio.style.color = "green";
-        boxMessaggio.innerText = "Game saved!";
-        
-        // Reset interfaccia
-        resetFormPartita();
-        aggiornaClassifica();
-
-    } catch (errore) {
-        console.error(errore);
-        boxMessaggio.style.color = "red";
-        boxMessaggio.innerText = "Error: check that all fields are correctly filled";
-    }
-});
-
-// Funzione per tornare indietro o resettare
-function resetFormPartita() {
-    document.getElementById('num-partecipanti').value = "";
-    containerCampiGiocatori.innerHTML = "";
-    step2.classList.add('nascosto');
-    step1.classList.remove('nascosto');
-}
-
-btnAnnulla.addEventListener('click', resetFormPartita);
-
-
-// 7. Logica Classifica (Migliorata per gestire nomi normalizzati)
-async function aggiornaClassifica() {
-    const boxClassifica = document.getElementById('classifica');
-    boxClassifica.innerHTML = "<p>Downloading...</p>";
-
-    try {
-        const querySnapshot = await getDocs(collection(db, "risultati_partite"));
-        const statisticheGiocatori = {};
-
-        querySnapshot.forEach((doc) => {
-            const dati = doc.data();
-            const nome = dati.giocatore;
-            const punti = dati.punteggioFinaleCalcolato;
-
-            if (statisticheGiocatori[nome]) {
-                statisticheGiocatori[nome].punteggioTotale += punti;
-                statisticheGiocatori[nome].partiteGiocate += 1;
-            } else {
-                statisticheGiocatori[nome] = {
-                    punteggioTotale: punti,
-                    partiteGiocate: 1
-                };
-            }
-        });
-
-        const arrayClassifica = Object.keys(statisticheGiocatori).map(nome => ({
-            nome: nome,
-            punti: statisticheGiocatori[nome].punteggioTotale,
-            partite: statisticheGiocatori[nome].partiteGiocate
-        }));
-
-        arrayClassifica.sort((a, b) => b.punti - a.punti);
-
-        if (arrayClassifica.length === 0) {
-            boxClassifica.innerHTML = "<p>No game disputed up till now</p>";
-            return;
-        }
-
-        let htmlTabella = `
-            <table border="1" cellpadding="8" style="border-collapse: collapse; width: 100%; text-align: center; margin-top: 20px;">
-                <tr style="background-color: #ddd;">
-                    <th>Pos</th>
-                    <th>Player</th>
-                    <th>Points</th>
-                    <th>Games</th>
-                </tr>
-        `;
-
-        arrayClassifica.forEach((giocatore, indice) => {
-            htmlTabella += `
-                <tr>
-                    <td><b>${indice + 1}°</b></td>
-                    <td>${giocatore.nome}</td>
-                    <td>${giocatore.punti}</td>
-                    <td>${giocatore.partite}</td>
-                </tr>
+        // Generazione del fuoco con contatore
+        let htmlContatoreFuoco = '';
+        if (g.streak >= 2) {
+            htmlContatoreFuoco = `
+                <div class="streak-container" title="Current Winning Streak: ${g.streak} matches disputed by ${g.nome}!">
+                    <span class="fuoco-animato">🔥</span>
+                    <span class="streak-number">${g.streak}</span>
+                </div>
             `;
-        });
+        }
 
-        htmlTabella += `</table>`;
-        boxClassifica.innerHTML = htmlTabella;
+        html += `
+            <tr ${stileTesto}>
+                <td>${posizioneAssoluta}°${iconaMedaglia}</td> <td>${g.nome}</td> 
+                <td>${g.punti}</td>
+                <td>${g.gare}${htmlContatoreFuoco}</td> 
+            </tr>`;
+    });
 
-    } catch (errore) {
-        console.error(errore);
-        boxClassifica.innerHTML = "<p style='color:red;'>Error downloading data</p>";
+    // Riempimento righe vuote per altezza fissa
+    for (let i = fette.length; i < righePerPagina; i++) {
+        html += `<tr><td style="color:transparent">-</td><td>-</td><td>-</td><td>-</td></tr>`;
     }
+
+    box.innerHTML = html + `</table>`;
+    document.getElementById('info-pagina').innerText = `Page ${paginaCorrente} / ${totalePagine}`;
+    document.getElementById('btn-prev').disabled = (paginaCorrente === 1);
+    document.getElementById('btn-next').disabled = (paginaCorrente === totalePagine);
 }
+
+document.getElementById('btn-prev').onclick = () => { if (paginaCorrente > 1) { paginaCorrente--; renderizzaTabella(); } };
+document.getElementById('btn-next').onclick = () => {
+    if (paginaCorrente < Math.ceil(arrayClassificaGlobale.length / righePerPagina)) {
+        paginaCorrente++;
+        renderizzaTabella();
+    }
+};

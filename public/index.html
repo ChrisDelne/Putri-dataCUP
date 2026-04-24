@@ -4,37 +4,131 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Leaderboard</title>
+    <title>Putri-data CUP</title>
     <style>
-        /* 1. BLOCCARE IL BROWSER: Impediamo al body di scorrere e rimbalzare */
         html,
         body {
             height: 100%;
             margin: 0;
             padding: 0;
             overflow: hidden;
-            /* Uccide l'effetto elastico e il pull-to-refresh nativo */
             background-color: #fff;
             overscroll-behavior-y: none;
         }
 
-        /* 2. LA FINESTRA DELL'APP: Tutto lo scroll avviene solo qui dentro */
+        tr {
+            transition: background-color 0.3s ease; /* Rende il cambio pagina più fluido visivamente */
+        }
+
         #app-container {
             height: 100%;
             overflow-y: auto;
-            /* Permette lo scorrimento verticale interno */
             -webkit-overflow-scrolling: touch;
-            /* Rende lo scorrimento fluido (effetto inerzia) su iOS */
             padding: 15px;
             box-sizing: border-box;
-            /* Assicura che il padding non sfondi il 100% dell'altezza */
             font-family: sans-serif;
             text-align: center;
         }
 
-        /* Regole pre-esistenti */
         .nascosto {
             display: none;
+        }
+
+        input {
+            padding: 10px;
+            margin: 5px 0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            width: 80%;
+            max-width: 300px;
+        }
+
+        button {
+            padding: 12px 20px;
+            cursor: pointer;
+            border-radius: 5px;
+            border: none;
+            background-color: #007bff;
+            color: white;
+            font-weight: bold;
+        }
+
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .riga-giocatore {
+            margin-bottom: 10px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+            text-align: left;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            table-layout: fixed;
+        }
+
+        th,
+        td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: center;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        th {
+            background-color: #f2f2f2;
+        }
+
+        /* --- NUOVO STILE FIAMMA CON CONTATORE REGISTRATO --- */
+        @keyframes fiamma-animata {
+            0%, 100% { transform: scale(1) rotate(-3deg); }
+            50% { transform: scale(1.1) rotate(3deg); }
+        }
+
+        /* Il contenitore esterno che sta affianco al numero di gare */
+        .streak-container {
+            position: relative;
+            display: inline-block;
+            vertical-align: middle;
+            margin-left: 5px;
+            width: 22px; /* Larghezza fissa per l'emoji */
+            height: 22px;
+        }
+
+        /* L'emoji del fuoco animata */
+        .fuoco-animato {
+            display: block;
+            font-size: 18px;
+            animation: fiamma-animata 0.7s infinite ease-in-out;
+            transform-origin: bottom center;
+        }
+
+        /* Il numero nero in sovraimpressione (apice) */
+        .streak-number {
+            position: absolute;
+            top: -2px;   /* Posiziona in alto */
+            right: -2px; /* Posiziona a destra */
+            font-size: 10px;
+            font-weight: bold;
+            color: #000; /* Nero come richiesto */
+            background-color: rgba(255, 255, 255, 0.7); /* Sfondo semi-trasparente per leggibilità */
+            border-radius: 50%;
+            width: 14px;
+            height: 14px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none; /* Non intercetta i click */
+            box-shadow: 0 0 2px rgba(0,0,0,0.2);
         }
     </style>
 </head>
@@ -44,43 +138,49 @@
     <div id="app-container">
 
         <div id="sezione-login">
-            <h1>Login</h1>
-            <input type="email" id="email" placeholder="Mail" required><br><br>
-            <input type="password" id="password" placeholder="Password" required><br><br>
-            <button id="btn-login">Enter</button>
+            <h1>Putri-dataCUP</h1>
+            <h2>Login</h2>
+            <input type="email" id="email" placeholder="Email"><br>
+            <input type="password" id="password" placeholder="Password"><br><br>
+            <button id="btn-login">Login</button>
             <p id="errore-login" style="color: red;"></p>
         </div>
 
         <div id="sezione-dashboard" class="nascosto">
             <h1>Leaderboard 🏆</h1>
-            <button id="btn-logout">Logout</button>
+            <button id="btn-logout" style="background-color: #6c757d;">Logout</button>
 
             <hr>
             <div id="sezione-inserimento" style="background-color: #f4f4f4; padding: 15px; border-radius: 8px;">
-                <h2>New game</h2>
-
+                <h2>New Game</h2>
                 <div id="step-1">
-                    <label>Number of players</label><br><br>
-                    <input type="number" id="num-partecipanti" min="2" style="width: 50px;"><br><br>
-                    <button id="btn-genera-campi">Configure players</button>
+                    <label>Players:</label>
+                    <input type="number" id="num-partecipanti" min="2" value="2" style="width: 60px;">
+                    <button id="btn-genera-campi">Setup</button>
                 </div>
-
                 <div id="step-2" class="nascosto">
                     <div id="container-campi-giocatori"></div>
-                    <button id="btn-salva-partita">Save results</button>
-                    <button id="btn-annulla">Clear fields</button>
+                    <button id="btn-salva-partita" style="background-color: #28a745;">Save</button>
+                    <button id="btn-annulla" style="background-color: #dc3545;">Cancel</button>
                 </div>
-
                 <p id="messaggio-salvataggio"></p>
             </div>
             <hr>
 
             <div id="classifica">
-                <p>Downloading...</p>
+                <p>Loading...</p>
+            </div>
+
+            <div id="paginazione" class="nascosto"
+                style="margin: 20px 0; display: flex; justify-content: center; align-items: center; gap: 15px;">
+                <button id="btn-prev">&larr;</button>
+                <span id="info-pagina" style="font-weight: bold;">Page 1</span>
+                <button id="btn-next">&rarr;</button>
             </div>
         </div>
 
     </div>
+
     <script type="module" src="app.js"></script>
 </body>
 
